@@ -74,6 +74,15 @@ class WireModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+class DocumentVersionPayload(WireModel):
+    id: PositiveWireId
+    is_root: bool | None = None
+
+
+class TrashedDocumentPayload(WireModel):
+    id: PositiveWireId
+
+
 class DocumentPayload(WireModel):
     id: PositiveWireId
     title: str
@@ -89,6 +98,16 @@ class DocumentPayload(WireModel):
     original_file_name: str | None = None
     custom_fields: list[CustomFieldValuePayload] = Field(default_factory=list)
     notes: list[NotePayload] = Field(default_factory=list)
+    # Paperless 3.x document versions. `versions` always lists the root itself, so
+    # more than one entry means deleting this document would also trash the others.
+    root_document: PositiveWireId | None = None
+    versions: list[DocumentVersionPayload] = Field(default_factory=list)
+
+
+class DocumentFileMetadataPayload(WireModel):
+    """The subset of api/documents/{id}/metadata/ used to prove exact duplicates."""
+
+    original_checksum: str | None = None
 
 
 class CustomFieldValuePayload(WireModel):
@@ -148,6 +167,7 @@ class VersionHeaders(WireModel):
 _TAXONOMY_ADAPTER = TypeAdapter(list[TaxonomyPayload])
 _CUSTOM_FIELDS_ADAPTER = TypeAdapter(list[CustomFieldPayload])
 _NOTES_ADAPTER = TypeAdapter(list[NotePayload])
+_TRASHED_DOCUMENTS_ADAPTER = TypeAdapter(list[TrashedDocumentPayload])
 
 TaxonomyEndpoint = Literal[
     "tags",
@@ -281,6 +301,52 @@ class PaperlessClient:
                 response,
                 endpoint="api/documents/{id}/notes/",
             )
+        )
+
+    async def get_document_file_metadata(self, document_id: int) -> DocumentFileMetadataPayload:
+        response = await self._request_json("GET", f"api/documents/{document_id}/metadata/")
+        return self._validate(
+            DocumentFileMetadataPayload,
+            response,
+            endpoint="api/documents/{id}/metadata/",
+        )
+
+    async def delete_document(self, document_id: int) -> None:
+        """Move one document to the Paperless trash once. Answers 204 with no body.
+
+        Since Paperless-ngx 2.10 a document DELETE is a soft delete: the document
+        stays restorable from the trash until PAPERLESS_EMPTY_TRASH_DELAY expires.
+        """
+        await self._request_discarding_body("DELETE", f"api/documents/{document_id}/")
+
+    async def list_trashed_document_ids(self, *, max_items: int) -> tuple[int, ...]:
+        raw_items = await self._collect_pages(
+            "api/trash/",
+            params={"page_size": min(max_items, self._settings.max_page_size)},
+            max_items=max_items,
+        )
+        return tuple(
+            item.id
+            for item in self._validate_list(
+                _TRASHED_DOCUMENTS_ADAPTER,
+                raw_items,
+                endpoint="api/trash/",
+            )
+        )
+
+    async def restore_documents_from_trash(self, document_ids: tuple[int, ...]) -> None:
+        """Restore named documents from the trash once; POST is never retried.
+
+        The trash endpoint empties the *entire* trash when `documents` is omitted
+        and the action is "empty", so this method only ever sends "restore" and
+        refuses an empty id list rather than relying on server defaults.
+        """
+        if not document_ids:
+            raise ValueError("restore requires at least one document id")
+        await self._request_json(
+            "POST",
+            "api/trash/",
+            json={"documents": list(document_ids), "action": "restore"},
         )
 
     async def create_taxonomy_item(

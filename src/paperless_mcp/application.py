@@ -11,6 +11,7 @@ from paperless_mcp.config import Settings
 from paperless_mcp.errors import ConfigurationError
 from paperless_mcp.logging import configure_logging
 from paperless_mcp.services import (
+    DocumentDeletionService,
     DocumentService,
     MutationService,
     ProposalService,
@@ -29,6 +30,7 @@ class ApplicationServices:
     settings: Settings
     client: PaperlessClient
     documents: DocumentService
+    document_deletions: DocumentDeletionService
     taxonomy: TaxonomyService
     taxonomy_mutations: TaxonomyMutationService
     policy: TaxonomyPolicy
@@ -64,6 +66,7 @@ def create_services(settings: Settings | None = None) -> ApplicationServices:
         settings=active_settings,
         client=client,
         documents=DocumentService(client, active_settings),
+        document_deletions=DocumentDeletionService(client, active_settings),
         taxonomy=TaxonomyService(client, active_settings),
         taxonomy_mutations=TaxonomyMutationService(client, active_settings),
         policy=policy,

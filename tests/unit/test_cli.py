@@ -15,6 +15,7 @@ from paperless_mcp.cli import app
 from paperless_mcp.client import PaperlessClient
 from paperless_mcp.config import Settings
 from paperless_mcp.services import (
+    DocumentDeletionService,
     DocumentService,
     MutationService,
     ProposalService,
@@ -64,6 +65,7 @@ def services(monkeypatch: pytest.MonkeyPatch) -> Iterator[ApplicationServices]:
         documents=DocumentService(client, settings),
         taxonomy=TaxonomyService(client, settings),
         taxonomy_mutations=TaxonomyMutationService(client, settings),
+        document_deletions=DocumentDeletionService(client, settings),
         policy=policy,
         proposals=proposals,
         mutations=mutations,

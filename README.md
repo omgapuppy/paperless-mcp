@@ -17,8 +17,9 @@ checks, sealed audits, and rollback plans.
 - Guarded writes, append-only audit streams, sealed integrity manifests, and rollback.
 - The same services and domain models behind MCP and the CLI.
 
-The server does not call an LLM and has no arbitrary HTTP passthrough, delete tool, database,
-queue, embeddings store, or taxonomy mutation tool.
+The server does not call an LLM and has no arbitrary HTTP passthrough, permanent-delete tool,
+database, queue, or embeddings store. Document deletion only moves documents to the Paperless
+trash and is restorable until the trash is emptied.
 
 ## 2. Why MCP and the Codex skill are separate
 
@@ -314,7 +315,7 @@ instance or secrets are required.
   indeterminate outcomes are audited with recovery operations.
 - Note creation has no safe deletion rollback in this release.
 - Binary PDFs and thumbnails are not returned through MCP.
-- No delete or taxonomy mutation tools are provided.
+- Document deletion is trash-only; no tool permanently deletes a document or empties the trash.
 - API schema v10 is the tested baseline. Future Paperless/MCP major versions require review.
 
 ## 20. Privacy considerations

@@ -21,6 +21,7 @@ from paperless_mcp.errors import AuditDirectoryError
 from paperless_mcp.models import (
     BatchProposal,
     CurrentDocumentMetadata,
+    DocumentDeletionResult,
     InitiatingInterface,
     MutationResult,
     RollbackRecord,
@@ -133,7 +134,7 @@ class AuditRun:
         *,
         before: dict[int, CurrentDocumentMetadata],
         rollback: RollbackRecord | dict[str, Any],
-        result: MutationResult | TaxonomyMutationResult,
+        result: MutationResult | TaxonomyMutationResult | DocumentDeletionResult,
     ) -> None:
         """Publish final artifacts, an integrity manifest, and seal the run read-only."""
         errors = list(self._runtime_errors)

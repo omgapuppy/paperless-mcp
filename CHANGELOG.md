@@ -9,6 +9,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Trash-only document deletion: `paperless_preview_document_deletion`,
+  `paperless_apply_document_deletion` and `paperless_restore_trashed_documents`. A delete moves the
+  document to the Paperless trash (never a permanent delete, never an empty-trash) and requires
+  write and delete enablement plus `apply=true`. Preflight covers the whole batch before any write
+  and refuses stale state, undeclared protected tags, document versions that Paperless would trash
+  together, and a declared `duplicate_of` whose original-file checksum differs or which is itself in
+  the batch. Applied runs are audited with a `restore_from_trash` rollback plan, and every trash or
+  restore is verified from fresh state.
 - `set_matching` taxonomy action on `paperless_preview_taxonomy_changes` /
   `paperless_apply_taxonomy_changes`: replaces an item's auto-assignment rule with a stale-state
   check against the exact current rule, refuses rules that can never fire, and records the
@@ -16,6 +24,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### API
 
+- New models `ProposedDocumentDeletion`, `DocumentDeletion` and `DocumentDeletionResult`. The
+  existing MCP tool names and schemas are unchanged. The server instructions no longer state that
+  no tool deletes documents.
 - `ProposedTaxonomyChange` gains optional `matching` and `expected_current_matching`;
   `TaxonomyMutation` gains `before_matching` and `after_matching`. Taxonomy list items gain
   `match`. All additions are optional; existing calls are unchanged.
