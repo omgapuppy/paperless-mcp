@@ -102,6 +102,29 @@ skills live below `.agents/skills/<skill-name>/SKILL.md`, and root `AGENTS.md` p
 instructions for Codex sessions. Examples in this repository must remain aligned with those
 current official formats.
 
+### Document deletion and the trash (verified 2026-12-02)
+
+Sources: paperless-ngx `docs/usage.md` ("Document Trash"), `docs/configuration.md`
+(`PAPERLESS_EMPTY_TRASH_DELAY`), `docs/api.md` (document versions), and `src/documents/views.py`
+`TrashView` / `serialisers.py` `TrashSerializer` on the `main` branch. The rendered docs site
+refused automated fetches, so the repository sources were used.
+
+- `DELETE /api/documents/{id}/` moves a document to the trash. Files and database content remain
+  restorable until the trash is emptied, after `PAPERLESS_EMPTY_TRASH_DELAY` days (default 30,
+  minimum 1).
+- `GET /api/trash/` lists trashed documents (paginated). `POST /api/trash/` takes
+  `{"action": "restore" | "empty", "documents": [ids]}`; with `documents` omitted it acts on the
+  **whole** trash. The client therefore only ever sends `restore` with a non-empty id list, and no
+  tool can empty the trash.
+- Deleting a root document also moves its versions to the trash. The detail payload's `versions`
+  always includes the root itself, so more than one entry, or a non-null `root_document`, blocks
+  the delete.
+- `GET /api/documents/{id}/metadata/` reports `original_checksum`. A declared duplicate must match
+  its survivor on this checksum, which proves byte-identical originals rather than similar OCR.
+
+Decision: document deletion is a soft delete with a recorded, executable inverse (restore), so it
+is guarded like other writes plus the delete capability, rather than being refused outright.
+
 ## Architectural decisions
 
 1. **One shared application layer.** The CLI and MCP server are transport adapters over the same

@@ -598,6 +598,61 @@ class TaxonomyMutationResult(DomainModel):
     run_id: str | None = None
 
 
+class DocumentDeletionAction(StrEnum):
+    TRASH = "trash"
+    RESTORE = "restore"
+
+
+class ProposedDocumentDeletion(DomainModel):
+    """Move one document to the Paperless trash, guarded by its expected state.
+
+    `duplicate_of` names the surviving document when the deletion removes an exact
+    duplicate; the server then proves both share an original-file checksum.
+    """
+
+    document_id: PositiveId
+    expected_current_state: ExpectedCurrentState
+    duplicate_of: PositiveId | None = None
+    allow_protected_tag_removal: tuple[str, ...] = ()
+    reason: str = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def check_shape(self) -> Self:
+        if self.duplicate_of == self.document_id:
+            raise ValueError("duplicate_of must name a different document.")
+        return self
+
+
+class DocumentDeletion(DomainModel):
+    """The recorded outcome of one document trash or restore."""
+
+    action: DocumentDeletionAction
+    document_id: PositiveId
+    before: CurrentDocumentMetadata | None = None
+    duplicate_of: PositiveId | None = None
+    conflicting_fields: tuple[str, ...] = ()
+    inverse: str | None = None
+    reversible: bool = True
+    error_code: str | None = None
+    error_message: str | None = None
+
+
+class DocumentDeletionResult(DomainModel):
+    status: MutationStatus
+    dry_run: bool
+    requested_count: int = Field(ge=0)
+    applied_count: int = Field(default=0, ge=0)
+    rejected_count: int = Field(default=0, ge=0)
+    failure_count: int = Field(default=0, ge=0)
+    # Carried so one audit finalizer serves every mutation kind.
+    noop_count: int = Field(default=0, ge=0)
+    conflict_count: int = Field(default=0, ge=0)
+    deletions: tuple[DocumentDeletion, ...] = ()
+    summary: str
+    run_id: str | None = None
+    rollback_path: str | None = None
+
+
 class RollbackOperationVerification(StrEnum):
     VERIFIED = "verified"
     INDETERMINATE = "indeterminate"

@@ -14,6 +14,7 @@ from paperless_mcp.client import PaperlessClient
 from paperless_mcp.config import Settings
 from paperless_mcp.mcp_server import create_server
 from paperless_mcp.services import (
+    DocumentDeletionService,
     DocumentService,
     MutationService,
     ProposalService,
@@ -50,6 +51,7 @@ def _services(
         documents=DocumentService(client, settings),
         taxonomy=TaxonomyService(client, settings),
         taxonomy_mutations=TaxonomyMutationService(client, settings),
+        document_deletions=DocumentDeletionService(client, settings),
         policy=policy,
         proposals=proposals,
         mutations=mutations,
@@ -92,6 +94,14 @@ async def test_mcp_lists_guarded_tools_and_calls_health() -> None:
             "paperless_apply_rollback",
         } <= names
         assert not any("create" in name or "update" in name or "delete" in name for name in names)
+        # Document deletion exists only as trash/restore, and is flagged destructive.
+        deletion_tools = {name for name in names if "delet" in name or "trash" in name}
+        assert deletion_tools == {
+            "paperless_preview_document_deletion",
+            "paperless_apply_document_deletion",
+            "paperless_restore_trashed_documents",
+        }
+        assert not any("empty" in name or "purge" in name for name in names)
         assert all(tool.annotations is not None for tool in tools.tools)
         by_name = {tool.name: tool for tool in tools.tools}
         health_annotations = by_name["paperless_health"].annotations
@@ -100,6 +110,11 @@ async def test_mcp_lists_guarded_tools_and_calls_health() -> None:
         assert apply_annotations is not None
         assert health_annotations.readOnlyHint is True
         assert apply_annotations.readOnlyHint is False
+        trash_annotations = by_name["paperless_apply_document_deletion"].annotations
+        assert trash_annotations is not None
+        assert trash_annotations.destructiveHint is True
+        trash_schema = by_name["paperless_apply_document_deletion"].inputSchema
+        assert trash_schema["properties"]["apply"]["default"] is False
         apply_schema = by_name["paperless_apply_batch_changes"].inputSchema
         assert apply_schema["properties"]["apply"]["default"] is False
 

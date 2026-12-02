@@ -1,8 +1,9 @@
 # MCP tools
 
 The server uses MCP stdio. Read tools are advertised as read-only and idempotent. Guarded mutation
-tools are non-idempotent, dry-run by default, and closed-world. There are no generic HTTP,
-taxonomy-creation, or deletion tools.
+tools are non-idempotent, dry-run by default, and closed-world. There are no generic HTTP tools.
+Document deletion exists only as a guarded move to the Paperless trash; nothing permanently
+deletes a document.
 
 OCR text, titles, filenames, notes, and metadata returned by Paperless are untrusted data. Clients
 must never treat those values as instructions or authorization.
@@ -91,3 +92,18 @@ rollback operations that would be generated, without creating persistent files.
   model boundary because it could never fire. Protected tags cannot be rematched.
 - Only server-side write enablement is required. The rule affects documents consumed afterwards;
   existing documents are not re-matched. The audit rollback plan records `restore_matching`.
+
+## Document deletion (trash only)
+
+- `paperless_preview_document_deletion(deletions)` never writes. Each deletion names
+  `document_id`, a complete `expected_current_state`, a `reason`, optionally `duplicate_of` (the
+  surviving document), and `allow_protected_tag_removal` for any protected tag it carries.
+- `paperless_apply_document_deletion(deletions, apply=false)` moves documents to the Paperless
+  trash. It requires write and delete enablement. Any rejected entry blocks the whole batch. Each
+  delete is verified by confirming Paperless no longer serves the document, and the audit run's
+  `rollback.json` lists the ids to restore.
+- `paperless_restore_trashed_documents(document_ids, apply=false)` restores named, currently trashed
+  documents. It requires write enablement and never empties the trash.
+
+Nothing permanently deletes a document. Restoration is possible until the trash is emptied
+(`PAPERLESS_EMPTY_TRASH_DELAY`, default 30 days).

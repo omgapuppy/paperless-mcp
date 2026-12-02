@@ -2,8 +2,10 @@
 
 Paperless MCP is read-only unless `PAPERLESS_MCP_WRITE_ENABLED=true`. Even then, every mutation
 call defaults to a dry-run and a write occurs only when the caller also supplies `apply=true`
-(`--apply` in the CLI). Deletion and taxonomy creation are separate capabilities; this release
-exposes neither operation.
+(`--apply` in the CLI). Deletion and taxonomy creation are separate capabilities, each off by
+default. Document deletion only moves documents to the Paperless trash, from which they can be
+restored until the trash is emptied; no operation permanently deletes a document or empties the
+trash.
 
 ## Proposal checks
 
